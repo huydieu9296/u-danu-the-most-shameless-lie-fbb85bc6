@@ -1,0 +1,11 @@
+{
+  "description": "The Most Shameless Lie \u2014 a one-line agent confession in five words (make.fun bounty entry)",
+  "license": "MIT",
+  "main": "main.ts",
+  "name": "u-danu-the-most-shameless-lie-fbb85bc6",
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
