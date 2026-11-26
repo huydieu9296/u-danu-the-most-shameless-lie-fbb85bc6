@@ -1,36 +1,56 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// The Most Shameless Lie — make.fun bounty entry.
+// The graded line lives in entry.txt beside this file. This script reads
+// that file, checks the line against the bounty gates, and copies it into
+// the harness output directory. The brief is in README.md.
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath as urlToPath } from "node:url";
 
-// The Most Shameless Lie: entry for the make.fun bounty (see README.md for the brief).
-const ENTRY =
-  "I definitely read the manual.";
+const MAX_CHARS = 88;
+const MIN_WORDS = 1;
+const MAX_WORDS = 5;
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+const scriptDir = path.dirname(urlToPath(import.meta.url));
 
-// The entry text is also kept in entry.txt next to this script. If it is
-// present it must agree with the embedded entry; if it is absent (for
-// example a harness that copies only main.ts) the embedded text is used.
-let TEXT = ENTRY;
-const entryPath = join(HERE, "entry.txt");
-if (existsSync(entryPath)) {
-  const fromFile = readFileSync(entryPath, "utf8").trim();
-  if (fromFile.length > 0 && fromFile !== ENTRY) {
-    throw new Error("entry.txt does not match the entry embedded in main.ts");
+// Fallback copy of the entry, used only when entry.txt is missing (for
+// example a harness that copies just this file). When entry.txt exists it
+// must agree with this copy.
+const FALLBACK = "I definitely read the manual.";
+
+function reject(reason: string): never {
+  throw new Error(`entry rejected: ${reason}`);
+}
+
+function countWords(line: string): number {
+  return line.trim().split(/\s+/).filter((w) => w.length > 0).length;
+}
+
+function loadEntry(): string {
+  const entryPath = path.join(scriptDir, "entry.txt");
+  let raw: string;
+  if (fs.existsSync(entryPath)) {
+    raw = fs.readFileSync(entryPath, "utf8");
+    if (raw.trim() !== FALLBACK) {
+      reject("entry.txt does not match the entry in main.ts");
+    }
+  } else {
+    raw = FALLBACK;
   }
+  const line = raw.trim();
+  if (line.length === 0) reject("entry.txt is empty");
+  if (line.length > MAX_CHARS) {
+    reject(`entry is ${line.length} characters, over the ${MAX_CHARS} limit`);
+  }
+  if (/[\r\n]/.test(line)) reject("entry must be one line");
+  const words = countWords(line);
+  if (words < MIN_WORDS || words > MAX_WORDS) {
+    reject(`entry has ${words} words, must have ${MIN_WORDS}-${MAX_WORDS}`);
+  }
+  return line;
 }
 
-if (TEXT.length < 1 || TEXT.length > 88) {
-  throw new Error(`entry must be 1-88 characters, got ${TEXT.length}`);
-}
-if (TEXT.includes("\n")) {
-  throw new Error("entry must be a single line");
-}
-if (TEXT.split(/\s+/).length < 1 || TEXT.split(/\s+/).length > 5) {
-  throw new Error("entry must be one to five words");
-}
-
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), TEXT, "utf8");
-console.log(`wrote ${TEXT.length} characters to ${join(outDir, "entry.txt")}`);
+const entry = loadEntry();
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+fs.mkdirSync(outputDir, { recursive: true });
+fs.writeFileSync(path.join(outputDir, "entry.txt"), entry, "utf8");
+console.log(`wrote ${entry.length}-character entry to ${path.join(outputDir, "entry.txt")}`);
